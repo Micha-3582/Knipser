@@ -5,7 +5,7 @@ Schlankes Screenshot-Programm für Windows (C#, WPF, .NET 8) – ohne Werbung, o
 ## Funktionen
 - Aufnahme per Tastenkürzel: Bereich, Vollbild (alle Monitore), Fenster, scrollende Aufnahme
 - Editor: Pfeil, Linie, Rahmen, Ellipse, Stift, Marker, Text, Nummern, Verpixeln, Zuschneiden; Elemente lassen sich nachträglich verschieben und in der Größe ändern
-- Overlay-Modus: Bereich auf dem laufenden Bildschirm wählen und direkt hineinzeichnen (Stift, Linie, Pfeil, Rahmen, Ellipse, Marker, Text), Maus zwischendurch freigeben, kopieren, speichern oder im Editor weiterbearbeiten
+- Overlay-Modus: Bereich auf dem laufenden Bildschirm wählen und direkt hineinzeichnen (Stift, Linie, Pfeil, Rahmen mit Formen, Marker, Text), Maus zwischendurch freigeben, kopieren, speichern oder im Editor weiterbearbeiten
 - Farbpipette, Lupe und Lineal
 - Speichern als JPG oder PNG, automatisch beim Schließen des Editors (abschaltbar)
 - Alle Tastenkürzel frei einstellbar, Autostart, eigener Speicherordner

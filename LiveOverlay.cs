@@ -22,7 +22,7 @@ namespace Knipser;
 /// </summary>
 internal class LiveOverlay : Window
 {
-    enum Mode { Pen, Line, Arrow, Rect, Ellipse, Marker, Text }
+    enum Mode { Pen, Line, Arrow, Rect, Marker, Text }
 
     static readonly Brush Ink = new SolidColorBrush(Color.FromRgb(0xEE, 0xEE, 0xEE));
     static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(0x42, 0xA5, 0xF5));
@@ -206,12 +206,11 @@ internal class LiveOverlay : Window
                 cur = new Path { Stroke = brush, StrokeThickness = lastWidth, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, Fill = lastMode == Mode.Arrow && settings.ArrowStyle != 2 ? brush : null };
                 break;
             case Mode.Rect: cur = EditorWindow.NewForm(settings.RectShape, brush, lastWidth); break;
-            case Mode.Ellipse: cur = new Ellipse { Stroke = brush, StrokeThickness = lastWidth }; break;
             case Mode.Marker: cur = new Rectangle { Fill = new SolidColorBrush(Color.FromArgb(0x70, lastColor.R, lastColor.G, lastColor.B)) }; break;
             case Mode.Text: AddText(p); e.Handled = true; return;
         }
         if (cur == null) return;
-        if (lastMode is Mode.Rect or Mode.Ellipse or Mode.Marker)
+        if (lastMode is Mode.Rect or Mode.Marker)
         {
             Canvas.SetLeft(cur, p.X); Canvas.SetTop(cur, p.Y);
             cur.Width = cur.Height = 0;
@@ -550,7 +549,6 @@ internal class LiveOverlay : Window
         UpdateIcons();
         AddMenu(Mode.Arrow, Box(arrowIcon), "Pfeil (Umschalt = 45°)", ShowArrows);
         AddMenu(Mode.Rect, Box(rectIcon), "Rahmen (Umschalt = gleiche Breite und Höhe)", ShowForms);
-        Add(Mode.Ellipse, Icon("M12,5 A9,7 0 1 0 12,19 A9,7 0 1 0 12,5 Z"), "Ellipse (Umschalt = Kreis)");
         Add(Mode.Marker, Icon("M7,14 L15,4 L20,8 L12,18 Z", "M7,14 L5,18 L9,19 L12,18", "M4,22 H20"), "Marker");
         Add(Mode.Text, Icon("M5,7 V4.5 H19 V7", "M12,4.5 V19.5", "M9,19.5 H15"), "Text");
         v.Children.Add(Sep(true));
