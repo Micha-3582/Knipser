@@ -205,12 +205,17 @@ internal class LiveOverlay : Window
             case Mode.Arrow:
                 cur = new Path { Stroke = brush, StrokeThickness = lastWidth, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, Fill = lastMode == Mode.Arrow && settings.ArrowStyle != 2 ? brush : null };
                 break;
-            case Mode.Rect: cur = new Rectangle { Stroke = brush, StrokeThickness = lastWidth }; break;
+            case Mode.Rect: cur = EditorWindow.NewForm(settings.RectShape, brush, lastWidth); break;
             case Mode.Ellipse: cur = new Ellipse { Stroke = brush, StrokeThickness = lastWidth }; break;
             case Mode.Marker: cur = new Rectangle { Fill = new SolidColorBrush(Color.FromArgb(0x70, lastColor.R, lastColor.G, lastColor.B)) }; break;
             case Mode.Text: AddText(p); e.Handled = true; return;
         }
         if (cur == null) return;
+        if (lastMode is Mode.Rect or Mode.Ellipse or Mode.Marker)
+        {
+            Canvas.SetLeft(cur, p.X); Canvas.SetTop(cur, p.Y);
+            cur.Width = cur.Height = 0;
+        }
         art.Children.Add(cur);
         CaptureMouse();
     }
@@ -225,7 +230,7 @@ internal class LiveOverlay : Window
         switch (cur)
         {
             case Polyline pl: pl.Points.Add(p); break;
-            case Path path:
+            case Path path when lastMode is Mode.Line or Mode.Arrow:
                 var end = p;
                 if (shift)
                 {
@@ -285,7 +290,12 @@ internal class LiveOverlay : Window
         if (cur != null)
         {
             // versehentliche Klicks ohne Ziehen nicht als Element behalten
-            bool empty = cur is Path { Data: null } || (cur is Rectangle or Ellipse && (double.IsNaN(cur.Width) || cur.Width < 2 && cur.Height < 2));
+            bool empty = lastMode switch
+            {
+                Mode.Pen => false,
+                Mode.Line or Mode.Arrow => cur is Path { Data: null },
+                _ => cur.Width < 2 && cur.Height < 2,
+            };
             if (empty) art.Children.Remove(cur); else items.Add(cur);
             cur = null;
             ReleaseMouseCapture();
@@ -416,6 +426,97 @@ internal class LiveOverlay : Window
         return b;
     }
 
+    /// <summary>Knopf mit Untermenü wie im Editor: kleine Ecke am Symbol, öffnet bei langem Druck oder Rechtsklick.</summary>
+    static Border MenuBtn(UIElement icon, string tip, Action click, Action<FrameworkElement> menu)
+    {
+        bool longPress = false;
+        Border b = null!;
+        b = Btn(icon, tip + "  ·  langer Druck oder Rechtsklick: Auswahl", () => { if (!longPress) click(); });
+        var view = (UIElement)b.Child;
+        b.Child = null;
+        var g = new Grid();
+        g.Children.Add(view);
+        g.Children.Add(new Path { Data = Geometry.Parse("M0,6 L6,6 L6,0 Z"), Fill = new SolidColorBrush(Color.FromRgb(0xAA, 0xAA, 0xAA)), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 2, 2), IsHitTestVisible = false });
+        b.Child = g;
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        timer.Tick += (_, _) => { timer.Stop(); longPress = true; menu(b); };
+        b.PreviewMouseLeftButtonDown += (_, _) => { longPress = false; timer.Start(); };
+        b.PreviewMouseLeftButtonUp += (_, _) => timer.Stop();
+        b.MouseLeave += (_, _) => timer.Stop();
+        b.MouseRightButtonUp += (_, e) => { timer.Stop(); menu(b); e.Handled = true; };
+        return b;
+    }
+
+    readonly Path arrowIcon = new() { Stroke = Ink, StrokeThickness = 1.8, StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+    readonly Path rectIcon = new() { Stroke = Ink, StrokeThickness = 1.8, StrokeLineJoin = PenLineJoin.Round };
+
+    void UpdateIcons()
+    {
+        int st = Math.Clamp(settings.ArrowStyle, 0, 4);
+        arrowIcon.Data = EditorWindow.ArrowGeo(new Point(4, 20), new Point(20, 4), true, st == 4 ? 0 : -1.5, st, settings.ArrowBoth);
+        arrowIcon.Fill = st == 2 ? null : Ink;
+        int id = Math.Clamp(settings.RectShape, 0, EditorWindow.FormIcons.Length - 1);
+        rectIcon.Data = Geometry.Parse(id == 0 ? "M4,6 H20 V18 H4 Z" : EditorWindow.FormIcons[id]);
+    }
+
+    static UIElement Box(Path p) { var c = new Canvas { Width = 24, Height = 24 }; c.Children.Add(p); return c; }
+
+    /// <summary>Zeile eines Untermenüs: Häkchen, Vorschau, Name.</summary>
+    static Border MenuRow(bool on, UIElement preview, string text, Action click)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(new TextBlock { Text = on ? "\u2713" : "", Foreground = Ink, Width = 16, VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(preview);
+        row.Children.Add(new TextBlock { Text = text, Foreground = Ink, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 10, 0), MinWidth = 70 });
+        var normal = on ? new SolidColorBrush(Color.FromRgb(0x44, 0x44, 0x44)) : Brushes.Transparent;
+        var b = new Border { Child = row, Background = normal, CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 3, 6, 3), Cursor = Cursors.Hand };
+        b.MouseEnter += (_, _) => b.Background = new SolidColorBrush(Color.FromRgb(0x4C, 0x4C, 0x4C));
+        b.MouseLeave += (_, _) => b.Background = normal;
+        b.MouseLeftButtonUp += (_, e) => { e.Handled = true; click(); };
+        return b;
+    }
+
+    static Path ArrowPreview(int style, bool both) => new()
+    {
+        Data = EditorWindow.ArrowGeo(new Point(both ? 6 : 4, 12), new Point(!both && style == 4 ? 50 : 58, 12), true, both ? 1.2 : 2.5, style, both),
+        Stroke = Ink, StrokeThickness = 2.5, Fill = style == 2 ? null : Ink, Width = 64, Height = 24,
+        StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+    };
+
+    /// <summary>Einstellung aus einem Untermenü übernehmen (gilt wie im Editor dauerhaft).</summary>
+    void Choose(Mode m, Action set)
+    {
+        set();
+        settings.Save();
+        UpdateIcons();
+        SetMode(m);
+    }
+
+    void ShowArrows(FrameworkElement anchor)
+    {
+        var panel = new StackPanel();
+        foreach (int st in EditorWindow.ArrowOrder)
+        {
+            int i = st;
+            panel.Children.Add(MenuRow(i == settings.ArrowStyle, ArrowPreview(i, false), EditorWindow.ArrowNames[i], () => Choose(Mode.Arrow, () => settings.ArrowStyle = i)));
+        }
+        panel.Children.Add(new Border { Height = 1, Background = PanelEdge, Margin = new Thickness(4, 3, 4, 3) });
+        panel.Children.Add(MenuRow(settings.ArrowBoth, ArrowPreview(settings.ArrowStyle, true), "Doppelpfeil", () => Choose(Mode.Arrow, () => settings.ArrowBoth = !settings.ArrowBoth)));
+        ShowFlyout(anchor, panel);
+    }
+
+    void ShowForms(FrameworkElement anchor)
+    {
+        var panel = new StackPanel();
+        foreach (int i in new[] { 0, 1, 7, 2, 3, 4, 5, 6 })    // Reihenfolge wie im Editor
+        {
+            int id = i;
+            var preview = new Path { Data = Geometry.Parse(EditorWindow.FormIcons[id]), Stroke = Ink, StrokeThickness = 1.8, StrokeLineJoin = PenLineJoin.Round, Width = 24, Height = 24 };
+            panel.Children.Add(MenuRow(id == settings.RectShape, preview, EditorWindow.FormNames[id], () => Choose(Mode.Rect, () => settings.RectShape = id)));
+        }
+        ShowFlyout(anchor, panel);
+    }
+
     static UIElement Icon(params string[] data)
     {
         var c = new Canvas { Width = 24, Height = 24 };
@@ -441,8 +542,14 @@ internal class LiveOverlay : Window
         }
         Add(Mode.Pen, Icon("M4,20 L5,15.5 L16,4.5 L19.5,8 L8.5,19 Z", "M13.5,7 L17,10.5"), "Stift");
         Add(Mode.Line, Icon("M5,19 L19,5"), "Linie (Umschalt = 45°)");
-        Add(Mode.Arrow, Icon("M5,19 L19,5", "M10,5 H19 V14"), "Pfeil (Umschalt = 45°)");
-        Add(Mode.Rect, Icon("M4,6 H20 V18 H4 Z"), "Rahmen (Umschalt = Quadrat)");
+        void AddMenu(Mode m, UIElement icon, string tip, Action<FrameworkElement> menu)
+        {
+            var b = MenuBtn(icon, tip, () => SetMode(m), menu);
+            modeButtons[m] = b; v.Children.Add(b);
+        }
+        UpdateIcons();
+        AddMenu(Mode.Arrow, Box(arrowIcon), "Pfeil (Umschalt = 45°)", ShowArrows);
+        AddMenu(Mode.Rect, Box(rectIcon), "Rahmen (Umschalt = gleiche Breite und Höhe)", ShowForms);
         Add(Mode.Ellipse, Icon("M12,5 A9,7 0 1 0 12,19 A9,7 0 1 0 12,5 Z"), "Ellipse (Umschalt = Kreis)");
         Add(Mode.Marker, Icon("M7,14 L15,4 L20,8 L12,18 Z", "M7,14 L5,18 L9,19 L12,18", "M4,22 H20"), "Marker");
         Add(Mode.Text, Icon("M5,7 V4.5 H19 V7", "M12,4.5 V19.5", "M9,19.5 H15"), "Text");

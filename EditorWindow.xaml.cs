@@ -144,8 +144,8 @@ public partial class EditorWindow : Window
     }
 
     // ---------- Formen-Galerie (Rahmen-Werkzeug) ----------
-    static readonly string[] FormNames = { "Rechteck", "Abgerundetes Rechteck", "Dreieck", "Raute", "Sechseck", "Stern", "Sprechblase", "Ellipse" };
-    static readonly string[] FormIcons =
+    internal static readonly string[] FormNames = { "Rechteck", "Abgerundetes Rechteck", "Dreieck", "Raute", "Sechseck", "Stern", "Sprechblase", "Ellipse" };
+    internal static readonly string[] FormIcons =
     {
         "M5,6 H19 V18 H5 Z",
         "M8,6 H16 A3,3 0 0 1 19,9 V15 A3,3 0 0 1 16,18 H8 A3,3 0 0 1 5,15 V9 A3,3 0 0 1 8,6 Z",
@@ -185,15 +185,18 @@ public partial class EditorWindow : Window
         rectPrev.Data = Geometry.Parse(id == 0 ? "M4,6 H20 V18 H4 Z" : FormIcons[id]);   // Rechteck wie bisher, die übrigen aus der Galerie
     }
 
-    UIElement MakeFormShape()
+    UIElement MakeFormShape() => NewForm(settings.RectShape, Brush(), thick);
+
+    /// <summary>Neue Form des Rahmen-Werkzeugs (Größe setzt der Aufrufer beim Aufziehen).</summary>
+    internal static Shape NewForm(int shape, Brush brush, double thick)
     {
-        int id = Math.Clamp(settings.RectShape, 0, FormNames.Length - 1);
-        if (id == 0) return new Rectangle { Stroke = Brush(), StrokeThickness = thick, Fill = Brushes.Transparent, RadiusX = 2, RadiusY = 2 };
-        if (id == 7) return new Ellipse { Stroke = Brush(), StrokeThickness = thick, Fill = Brushes.Transparent };
-        if (id == 1) return new Rectangle { Stroke = Brush(), StrokeThickness = thick, Fill = Brushes.Transparent, RadiusX = 16, RadiusY = 16 };
+        int id = Math.Clamp(shape, 0, FormNames.Length - 1);
+        if (id == 0) return new Rectangle { Stroke = brush, StrokeThickness = thick, Fill = Brushes.Transparent, RadiusX = 2, RadiusY = 2 };
+        if (id == 7) return new Ellipse { Stroke = brush, StrokeThickness = thick, Fill = Brushes.Transparent };
+        if (id == 1) return new Rectangle { Stroke = brush, StrokeThickness = thick, Fill = Brushes.Transparent, RadiusX = 16, RadiusY = 16 };
         return new Path
         {
-            Data = Geometry.Parse(FormGeos[id]), Stretch = Stretch.Fill, Stroke = Brush(), StrokeThickness = thick, Fill = Brushes.Transparent,
+            Data = Geometry.Parse(FormGeos[id]), Stretch = Stretch.Fill, Stroke = brush, StrokeThickness = thick, Fill = Brushes.Transparent,
             StrokeLineJoin = PenLineJoin.Round, Tag = new ShapeKind { Id = id },
         };
     }
@@ -671,8 +674,8 @@ public partial class EditorWindow : Window
 
     // ---------- Pfeil-Untermenü (Ecke am Symbol, langer Druck oder Rechtsklick) ----------
     Path? arrowPrev;
-    static readonly string[] ArrowNames = { "Klassisch", "Spitz", "Offen", "Modern", "Punkt" };
-    static readonly int[] ArrowOrder = { 3, 0, 1, 2, 4 };   // Reihenfolge im Menü: Modern, Klassisch, Spitz, Offen, Punkt
+    internal static readonly string[] ArrowNames = { "Klassisch", "Spitz", "Offen", "Modern", "Punkt" };
+    internal static readonly int[] ArrowOrder = { 3, 0, 1, 2, 4 };   // Reihenfolge im Menü: Modern, Klassisch, Spitz, Offen, Punkt
 
     UIElement BuildArrowIcon()
     {
@@ -754,6 +757,8 @@ public partial class EditorWindow : Window
 
     void BuildToolbar()
     {
+        // Form und Pfeilspitze können auch im Overlay-Modus geändert worden sein
+        Activated += (_, _) => { UpdateArrowIcon(); UpdateRectIcon(); };
         Art.MouseLeave += (_, _) =>
         {
             cpWin?.ClearPreview();
