@@ -2817,7 +2817,7 @@ public partial class EditorWindow : Window
     }
 
     /// <summary>Bild als WebP-Bytes (SkiaSharp).</summary>
-    byte[] WebpBytes(BitmapSource src)
+    internal static byte[] WebpBytes(BitmapSource src, int quality)
     {
         int w = src.PixelWidth, h = src.PixelHeight;
         var conv = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
@@ -2827,7 +2827,7 @@ public partial class EditorWindow : Window
         using var bm = new SkiaSharp.SKBitmap(info);
         System.Runtime.InteropServices.Marshal.Copy(px, 0, bm.GetPixels(), px.Length);
         using var img = SkiaSharp.SKImage.FromBitmap(bm);
-        using var data = img.Encode(SkiaSharp.SKEncodedImageFormat.Webp, Math.Clamp(settings.WebpQuality, 1, 100));
+        using var data = img.Encode(SkiaSharp.SKEncodedImageFormat.Webp, Math.Clamp(quality, 1, 100));
         return data.ToArray();
     }
 
@@ -2835,7 +2835,7 @@ public partial class EditorWindow : Window
     {
         if (System.IO.Path.GetExtension(path).Equals(".webp", StringComparison.OrdinalIgnoreCase))
         {
-            File.WriteAllBytes(path, WebpBytes(Render()));
+            File.WriteAllBytes(path, WebpBytes(Render(), settings.WebpQuality));
             saved = true;
             Status.Text = "Gespeichert: " + path;
             return;

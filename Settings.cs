@@ -94,6 +94,8 @@ public class Settings
     public string HotkeyPicker { get; set; } = "Ctrl+Shift+F10";
     public string HotkeyMagnifier { get; set; } = "Ctrl+Shift+F11";
     public string HotkeyRuler { get; set; } = "Ctrl+Shift+F12";
+    /// <summary>Overlay-Modus (direkt auf den Bildschirm zeichnen); erneutes Drücken schließt ihn.</summary>
+    public string HotkeyOverlay { get; set; } = "Ctrl+Shift+F9";
 
     /// <summary>Dateiname aus einem Muster: {n} laufende Nummer, {user} Benutzer, {pc} Computer, sonst Datum/Uhrzeit in { }.</summary>
     public static string Expand(string pattern, int counter)

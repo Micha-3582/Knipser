@@ -67,6 +67,7 @@ public partial class App : Application
                 ("Vollbild", QuickBar.IcFull, CaptureFullscreen),
                 ("Scrollen", QuickBar.IcScroll, CaptureScroll),
                 ("Freihand", QuickBar.IcFree, CaptureFreehand),
+                ("Overlay", QuickBar.IcOverlay, ToggleOverlay),
                 null,
                 ("Pipette", QuickBar.IcPicker, () => PixelTool(PixelMode.Picker)),
                 ("Lupe", QuickBar.IcLoupe, () => PixelTool(PixelMode.Magnifier)),
@@ -163,6 +164,7 @@ public partial class App : Application
         Register(8, Settings.HotkeyFixed, CaptureFixed, failed);
         Register(9, Settings.HotkeyRepeat, CaptureRepeat, failed);
         Register(10, Settings.HotkeyFreehand, CaptureFreehand, failed);
+        Register(11, Settings.HotkeyOverlay, ToggleOverlay, failed);
         return failed;
     }
 
@@ -266,6 +268,7 @@ public partial class App : Application
         menu.Items.Add("Freihand-Auswahl", null, (_, _) => CaptureFreehand());
         menu.Items.Add("Letzten Bereich wiederholen", null, (_, _) => CaptureRepeat());
         menu.Items.Add("Scrollende Aufnahme", null, (_, _) => CaptureScroll());
+        menu.Items.Add("Overlay: auf den Bildschirm zeichnen", null, (_, _) => ToggleOverlay());
         menu.Items.Add("Farbpipette", null, (_, _) => PixelTool(PixelMode.Picker));
         menu.Items.Add("Lupe", null, (_, _) => PixelTool(PixelMode.Magnifier));
         menu.Items.Add("Messen (Lineal)", null, (_, _) => PixelTool(PixelMode.Ruler));
@@ -496,6 +499,21 @@ public partial class App : Application
             }
         }
         finally { busy = false; RestoreEditors(); }
+    }
+
+    LiveOverlay? overlay;
+
+    /// <summary>Overlay-Modus öffnen bzw. (bei erneutem Aufruf) schließen. Andere Aufnahmen bleiben währenddessen möglich.</summary>
+    void ToggleOverlay()
+    {
+        if (overlay != null) { overlay.Close(); return; }
+        if (busy) return;
+        var w = new LiveOverlay(Settings);
+        w.Closed += (_, _) => { overlay = null; quickBar?.Resume(); };
+        w.Done += msg => tray?.ShowBalloonTip(1500, "Knipser", msg, Forms.ToolTipIcon.Info);
+        w.Edit += OpenEditor;
+        overlay = w;
+        w.Show();
     }
 
     async void CaptureScroll()
