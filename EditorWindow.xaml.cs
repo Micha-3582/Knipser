@@ -51,14 +51,42 @@ public partial class EditorWindow : Window
         Art.Children.Add(baseImg);
         SetBitmap(bmp);
         BuildToolbar();
-        Loaded += (_, _) => { FitMinWidth(); FitZoom(); };
+        Loaded += (_, _) => { FitMinWidth(); FitZoom(); clipHash = PixelHash(Render()); };   // Ausgangsstand (liegt nach der Aufnahme schon in der Zwischenablage)
         PreviewKeyDown += OnKey;
         PreviewKeyDown += (_, e) => { if (drawing && e.Key is Key.LeftShift or Key.RightShift) DrawUpdate(Mouse.GetPosition(Art)); };
         PreviewKeyUp += (_, e) => { if (drawing && e.Key is Key.LeftShift or Key.RightShift) DrawUpdate(Mouse.GetPosition(Art)); };
         Closing += (_, _) =>
         {
+            CommitText();   // auch gerade geschriebenen Text mitnehmen
             if (settings.SaveOnClose && !saved) QuickSave();
+            SyncClipboard();
         };
+    }
+
+    // ---------- Zwischenablage aktuell halten ----------
+    byte[]? clipHash;   // Bildstand, der zuletzt in die Zwischenablage ging bzw. beim Öffnen vorlag
+
+    static byte[] PixelHash(BitmapSource src)
+    {
+        var px = new byte[src.PixelWidth * src.PixelHeight * 4];
+        src.CopyPixels(px, src.PixelWidth * 4, 0);
+        return System.Security.Cryptography.SHA256.HashData(px);
+    }
+
+    /// <summary>Wurde das Bild verändert, kommt beim Speichern/Schließen die neue Fassung in die Zwischenablage.
+    /// Ohne Änderung bleibt die Zwischenablage unangetastet (dort kann inzwischen etwas anderes liegen).</summary>
+    void SyncClipboard()
+    {
+        if (!settings.CopyToClipboard || clipHash == null) return;
+        try
+        {
+            var img = Render();
+            var hash = PixelHash(img);
+            if (hash.AsSpan().SequenceEqual(clipHash)) return;
+            Clipboard.SetImage(IsPng ? img : FlattenOnWhite(img));
+            clipHash = hash;
+        }
+        catch (Exception ex) { Status.Text = "Zwischenablage nicht aktualisiert: " + ex.Message; }
     }
 
     // ---------- Aufbau Menüband (Ribbon) ----------
@@ -2864,6 +2892,7 @@ public partial class EditorWindow : Window
         {
             Directory.CreateDirectory(settings.SaveFolder);
             SaveTo(settings.UniquePath(Ext));
+            SyncClipboard();
         }
         catch (Exception ex) { Status.Text = "Fehler beim Speichern: " + ex.Message; }
     }
@@ -2879,13 +2908,13 @@ public partial class EditorWindow : Window
         };
         try { Directory.CreateDirectory(settings.SaveFolder); dlg.InitialDirectory = settings.SaveFolder; } catch { }
         if (dlg.ShowDialog(this) != true) return;
-        try { SaveTo(dlg.FileName); }
+        try { SaveTo(dlg.FileName); SyncClipboard(); }
         catch (Exception ex) { Status.Text = "Fehler beim Speichern: " + ex.Message; }
     }
 
     void CopyToClipboard()
     {
-        try { Clipboard.SetImage(IsPng ? Render() : FlattenOnWhite(Render())); Status.Text = "In die Zwischenablage kopiert."; }
+        try { var img = Render(); Clipboard.SetImage(IsPng ? img : FlattenOnWhite(img)); clipHash = PixelHash(img); Status.Text = "In die Zwischenablage kopiert."; }
         catch (Exception ex) { Status.Text = "Kopieren fehlgeschlagen: " + ex.Message; }
     }
 
