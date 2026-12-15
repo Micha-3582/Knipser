@@ -53,6 +53,12 @@ public partial class EditorWindow : Window
         BuildToolbar();
         Loaded += (_, _) => { FitMinWidth(); FitZoom(); clipHash = PixelHash(Render()); };   // Ausgangsstand (liegt nach der Aufnahme schon in der Zwischenablage)
         PreviewKeyDown += OnKey;
+        PreviewKeyDown += PanKeyDown;
+        PreviewKeyUp += PanKeyUp;
+        Deactivated += (_, _) => EndSpacePan();
+        Scroller.PreviewMouseDown += PanDown;
+        Scroller.PreviewMouseMove += PanMove;
+        Scroller.PreviewMouseUp += PanUp;
         PreviewKeyDown += (_, e) => { if (drawing && e.Key is Key.LeftShift or Key.RightShift) DrawUpdate(Mouse.GetPosition(Art)); };
         PreviewKeyUp += (_, e) => { if (drawing && e.Key is Key.LeftShift or Key.RightShift) DrawUpdate(Mouse.GetPosition(Art)); };
         Closing += (_, _) =>
@@ -1041,6 +1047,63 @@ public partial class EditorWindow : Window
         }
         if (Keyboard.Modifiers != ModifierKeys.Control) return;
         SetZoom(Zoom.ScaleX * (e.Delta > 0 ? 1.15 : 1 / 1.15));
+        e.Handled = true;
+    }
+
+    // ---------- Hand: Bild verschieben (mittlere Maustaste oder Leertaste + Linksklick) ----------
+    bool spaceDown, panning;
+    Point panStart; double panH, panV;
+
+    void PanKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Space || Keyboard.Modifiers != ModifierKeys.None) return;
+        if (Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase || Keyboard.FocusedElement is TextBox) return;   // Leertaste beim Texteingeben bleibt Leerzeichen
+        e.Handled = true;
+        if (spaceDown) return;
+        spaceDown = true;
+        Mouse.OverrideCursor = Cursors.Hand;
+    }
+
+    void PanKeyUp(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Space && spaceDown) { EndSpacePan(); e.Handled = true; }
+    }
+
+    void EndSpacePan()
+    {
+        spaceDown = false;
+        if (!panning) Mouse.OverrideCursor = null;
+    }
+
+    void PanDown(object sender, MouseButtonEventArgs e)
+    {
+        bool mid = e.ChangedButton == MouseButton.Middle;
+        if (!mid && !(e.ChangedButton == MouseButton.Left && spaceDown)) return;
+        for (var d = e.OriginalSource as DependencyObject; d != null && d != Scroller; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            if (d is System.Windows.Controls.Primitives.ScrollBar) return;   // Schiebebalken bedienen sich selbst
+        panning = true;
+        panStart = e.GetPosition(Scroller); panH = Scroller.HorizontalOffset; panV = Scroller.VerticalOffset;
+        Scroller.CaptureMouse();
+        Mouse.OverrideCursor = Cursors.SizeAll;
+        e.Handled = true;
+    }
+
+    void PanMove(object sender, MouseEventArgs e)
+    {
+        if (!panning) return;
+        var p = e.GetPosition(Scroller);
+        Scroller.ScrollToHorizontalOffset(panH - (p.X - panStart.X));
+        Scroller.ScrollToVerticalOffset(panV - (p.Y - panStart.Y));
+        e.Handled = true;
+    }
+
+    void PanUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!panning) return;
+        if (e.ChangedButton != MouseButton.Middle && e.ChangedButton != MouseButton.Left) return;
+        panning = false;
+        Scroller.ReleaseMouseCapture();
+        Mouse.OverrideCursor = spaceDown ? Cursors.Hand : null;
         e.Handled = true;
     }
 
