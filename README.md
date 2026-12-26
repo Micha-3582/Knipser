@@ -29,3 +29,7 @@ dotnet build -c Release
 gh release create vX.Y.Z publish/Knipser.exe "K:\Claude Projekte\Knipser-Versionen\Knipser-Setup-X.Y.Z.exe"
 ```
 Das Asset `Knipser.exe` braucht die eingebaute Update-Funktion.
+
+## Lizenz
+
+Knipser ist Open Source und steht unter der [GNU General Public License v3.0](LICENSE) (GPL-3.0). Du darfst den Quellcode ansehen, ändern und weitergeben; Abwandlungen müssen unter derselben Lizenz bleiben. Die Android-Schwester-App ist [MyMarker](https://github.com/Micha-3582/MyMarker).
